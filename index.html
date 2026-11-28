@@ -77,13 +77,9 @@
     </div>
 
     <script>
-        // ==========================================
-        // 1. حط مفتاح غوغل تاعك هنا بين علامتي التنصيص
-        // ==========================================
         const GEMINI_API_KEY = "AQ.Ab8RN6IMpl3ANY-1BfAyIYf5mcB_QmxbvGWRA1cGj7I4K_fWZA"; 
         const AD_LINK = "https://example.com"; 
         const MODEL_NAME = "gemini-2.5-flash"; 
-        // ==========================================
 
         let currentModel = 'gemini';
         let chatHistory = []; 
@@ -272,7 +268,7 @@
                     .map(c => ({ title: c.web.title, uri: c.web.uri }))
                     .slice(0, 3);
 
-                let htmlOutput = marked.parse(reply);
+                let htmlOutput = typeof marked !== 'undefined' ? marked.parse(reply) : reply;
                 
                 if (sources.length > 0) {
                     htmlOutput += `<div class="sources-box"><b>المصادر من غوغل:</b><br>`;
