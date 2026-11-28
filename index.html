@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MyGamaAi - بحث غوغل وذكاء متكامل</title>
+    <script src="https://jsdelivr.net"></script>
+    <style>
+        :root { --bg: #0d1117; --sidebar: #161b22; --card: #21262d; --text: #e6edf3; --accent: #10a37f; --claude: #d97757; --gemini: #3b82f6; --border: #30363d; }
+        * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+        body { margin: 0; background: var(--bg); color: var(--text); display: flex; flex-direction: column; height: 100vh; }
+        
+        .top-bar { background: var(--sidebar); padding: 12px 15px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border); flex-wrap: wrap; gap: 10px; }
+        .models { display: flex; gap: 8px; flex-wrap: wrap; }
+        .model-btn { background: var(--card); color: #8b949e; border: 1px solid var(--border); padding: 8px 14px; border-radius: 10px; cursor: pointer; font-weight: bold; font-size: 13px; display: flex; align-items: center; gap: 6px; transition: 0.2s; }
+        .model-btn.active[data-model="gemini"] { background: var(--gemini); color: #fff; border-color: var(--gemini); }
+        .model-btn.active[data-model="chatgpt"] { background: var(--accent); color: #fff; border-color: var(--accent); }
+        .model-btn.active[data-model="claude"] { background: var(--claude); color: #fff; border-color: var(--claude); }
+        
+        .unlock-banner { background: linear-gradient(90deg, #b45309, #d97706); color: #fff; padding: 10px 15px; font-size: 14px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; }
+        .watch-btn { background: #fff; color: #b45309; border: none; padding: 6px 14px; border-radius: 6px; font-weight: bold; cursor: pointer; }
+        
+        .chat-container { flex: 1; overflow-y: auto; padding: 20px; display: flex; flex-direction: column; gap: 16px; max-width: 850px; width: 100%; margin: 0 auto; }
+        .msg { padding: 14px 18px; border-radius: 14px; line-height: 1.7; max-width: 88%; font-size: 15px; position: relative; }
+        .msg.user { background: #1f6feb; color: #fff; align-self: flex-start; border-bottom-right-radius: 4px; }
+        .msg.ai { background: var(--sidebar); border: 1px solid var(--border); align-self: flex-end; width: 100%; max-width: 100%; }
+        .ai-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; border-bottom: 1px solid var(--border); padding-bottom: 6px; }
+        .ai-tag { font-size: 12px; font-weight: bold; color: #58a6ff; }
+        .copy-btn { background: var(--card); border: 1px solid var(--border); color: #c9d1d9; padding: 3px 8px; border-radius: 5px; font-size: 11px; cursor: pointer; }
+        .msg img.preview { max-width: 200px; border-radius: 8px; margin-top: 8px; display: block; }
+        .sources-box { margin-top: 10px; padding-top: 8px; border-top: 1px dashed var(--border); font-size: 12px; color: #8b949e; }
+        .sources-box a { color: #58a6ff; text-decoration: none; margin-left: 10px; display: inline-block; }
+
+        .input-wrapper { background: var(--bg); padding: 12px 15px; border-top: 1px solid var(--border); }
+        .image-preview-bar { max-width: 850px; margin: 0 auto 8px auto; display: none; align-items: center; gap: 10px; background: var(--card); padding: 6px 12px; border-radius: 8px; font-size: 13px; }
+        .input-box { max-width: 850px; margin: 0 auto; background: var(--sidebar); border-radius: 16px; padding: 8px 12px; display: flex; align-items: flex-end; gap: 10px; border: 1px solid var(--border); }
+        .icon-btn { background: var(--card); color: #c9d1d9; border: 1px solid var(--border); width: 38px; height: 38px; border-radius: 50%; cursor: pointer; display: flex; align-items: center; justify-content: center; font-size: 18px; }
+        textarea { flex: 1; background: transparent; border: none; color: #fff; font-size: 15px; resize: none; max-height: 120px; outline: none; padding: 8px 0; }
+        .send-btn { background: #238636; color: #fff; border: none; width: 38px; height: 38px; border-radius: 50%; font-weight: bold; cursor: pointer; display: flex; align-items: center; justify-content: center; font-size: 18px; }
+        .send-btn:disabled { background: #30363d; color: #8b949e; cursor: not-allowed; }
+    </style>
+</head>
+<body>
+
+    <div class="top-bar">
+        <div class="models">
+            <button class="model-btn active" data-model="gemini" onclick="selectModel('gemini')">⚡ Gemini + 🌐 غوغل</button>
+            <button class="model-btn" data-model="chatgpt" onclick="selectModel('chatgpt')">🟢 ChatGPT <span id="lock-gpt">🔒</span></button>
+            <button class="model-btn" data-model="claude" onclick="selectModel('claude')">🟠 Claude <span id="lock-claude">🔒</span></button>
+        </div>
+        <button onclick="clearChat()" style="background:var(--card); border:1px solid var(--border); color:#8b949e; border-radius:8px; padding:6px 12px; cursor:pointer; font-size:12px;">محادثة جديدة ➕</button>
+    </div>
+
+    <div class="unlock-banner" id="unlockBanner">
+        <span>🔓 افتح <b>ChatGPT + Claude</b> لمدة 24 ساعة بمشاهدة 8 إعلانات (<span id="adsCount">0</span>/8)</span>
+        <button class="watch-btn" id="adBtn" onclick="watchAd()">📺 شاهد إعلان الآن</button>
+    </div>
+
+    <div class="chat-container" id="chatBox">
+        <div class="msg ai">
+            <div class="ai-header"><span class="ai-tag">MyGamaAi 🚀</span></div>
+            أهلاً بيك! أنا مربوط مباشرة بمحرك بحث غوغل للأخبار الحية، وأقدر نحلل الصور ونكتبلك أكواد ونلخص دروسك بذكاء وتفاعل طبيعي. ابعثلي صورة 📷 أو اسألني أي سؤال!
+        </div>
+    </div>
+
+    <div class="input-wrapper">
+        <div class="image-preview-bar" id="imgPreviewBar">
+            <span>🖼️ صورة جاهزة للتحليل</span>
+            <button onclick="removeImage()" style="background:#da3633; color:#fff; border:none; border-radius:4px; padding:2px 8px; cursor:pointer;">حذف</button>
+        </div>
+        <div class="input-box">
+            <input type="file" id="imageInput" accept="image/*" style="display:none" onchange="handleImageUpload(event)">
+            <button class="icon-btn" onclick="document.getElementById('imageInput').click()" title="رفع صورة">📷</button>
+            <textarea id="promptInput" rows="1" placeholder="اكتب رسالتك، أو اسأل عن أخبار اليوم، أو ارفع صورة..."></textarea>
+            <button class="send-btn" id="sendBtn" onclick="sendMessage()">↑</button>
+        </div>
+    </div>
+
+    <script>
+        // ==========================================
+        // 1. حط مفتاح غوغل تاعك هنا بين علامتي التنصيص
+        // ==========================================
+        const GEMINI_API_KEY = "AQ.Ab8RN6IMpl3ANY-1BfAyIYf5mcB_QmxbvGWRA1cGj7I4K_fWZA"; 
+        const AD_LINK = "https://example.com"; 
+        const MODEL_NAME = "gemini-2.5-flash"; 
+        // ==========================================
+
+        let currentModel = 'gemini';
+        let chatHistory = []; 
+        let selectedImageBase64 = null;
+        let selectedImageMime = null;
+
+        let adsWatched = parseInt(localStorage.getItem('ads_watched') || '0');
+        let unlockExpiry = parseInt(localStorage.getItem('unlock_expiry') || '0');
+
+        function checkUnlockStatus() {
+            const now = Date.now();
+            if (unlockExpiry > now) {
+                document.getElementById('unlockBanner').style.display = 'none';
+                document.getElementById('lock-gpt').innerText = '✅';
+                document.getElementById('lock-claude').innerText = '✅';
+                return true;
+            } else {
+                if (unlockExpiry !== 0) {
+                    adsWatched = 0;
+                    localStorage.setItem('ads_watched', '0');
+                    localStorage.setItem('unlock_expiry', '0');
+                }
+                document.getElementById('unlockBanner').style.display = 'flex';
+                document.getElementById('adsCount').innerText = adsWatched;
+                document.getElementById('lock-gpt').innerText = '🔒';
+                document.getElementById('lock-claude').innerText = '🔒';
+                return false;
+            }
+        }
+        checkUnlockStatus();
+
+        function selectModel(model) {
+            const isUnlocked = checkUnlockStatus();
+            if ((model === 'chatgpt' || model === 'claude') && !isUnlocked) {
+                alert(`🔒 نموذج ${model.toUpperCase()} مغلق! شاهد ${8 - adsWatched} إعلانات لفتحه 24 ساعة.`);
+                return;
+            }
+            currentModel = model;
+            document.querySelectorAll('.model-btn').forEach(b => b.classList.remove('active'));
+            document.querySelector(`[data-model="${model}"]`).classList.add('active');
+        }
+
+        function handleImageUpload(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                selectedImageBase64 = e.target.result.split(',')[1];
+                selectedImageMime = file.type;
+                document.getElementById('imgPreviewBar').style.display = 'flex';
+            };
+            reader.readAsDataURL(file);
+        }
+
+        function removeImage() {
+            selectedImageBase64 = null;
+            selectedImageMime = null;
+            document.getElementById('imageInput').value = '';
+            document.getElementById('imgPreviewBar').style.display = 'none';
+        }
+
+        function clearChat() {
+            chatHistory = [];
+            document.getElementById('chatBox').innerHTML = '';
+        }
+
+        function watchAd() {
+            window.open(AD_LINK, '_blank');
+            const btn = document.getElementById('adBtn');
+            btn.disabled = true;
+            btn.innerText = "جاري التحقق (5 ثواني)...";
+
+            setTimeout(() => {
+                adsWatched += 1;
+                localStorage.setItem('ads_watched', adsWatched);
+                btn.disabled = false;
+                btn.innerText = "📺 شاهد إعلان الآن";
+
+                if (adsWatched >= 8) {
+                    unlockExpiry = Date.now() + (24 * 60 * 60 * 1000);
+                    localStorage.setItem('unlock_expiry', unlockExpiry);
+                    alert("🎉 مبروك! تم فتح ChatGPT و Claude لمدة 24 ساعة.");
+                }
+                checkUnlockStatus();
+            }, 5000);
+        }
+
+        function copyText(btn) {
+            const text = btn.parentElement.nextElementSibling.innerText;
+            navigator.clipboard.writeText(text);
+            btn.innerText = "تم النسخ ✅";
+            setTimeout(() => btn.innerText = "نسخ 📋", 2000);
+        }
+
+        function appendUserMessage(text, imgDataUrl) {
+            const chatBox = document.getElementById('chatBox');
+            const div = document.createElement('div');
+            div.className = 'msg user';
+            div.innerText = text;
+            if (imgDataUrl) {
+                const img = document.createElement('img');
+                img.src = imgDataUrl;
+                img.className = 'preview';
+                div.appendChild(img);
+            }
+            chatBox.appendChild(div);
+            chatBox.scrollTop = chatBox.scrollHeight;
+        }
+
+        function createAiMessagePlaceholder(modelName) {
+            const chatBox = document.getElementById('chatBox');
+            const div = document.createElement('div');
+            div.className = 'msg ai';
+            div.innerHTML = `
+                <div class="ai-header">
+                    <span class="ai-tag">${modelName.toUpperCase()} 🌐</span>
+                    <button class="copy-btn" onclick="copyText(this)">نسخ 📋</button>
+                </div>
+                <div class="ai-content">⏳ جاري البحث في غوغل والتفكير بعمق...</div>
+            `;
+            chatBox.appendChild(div);
+            chatBox.scrollTop = chatBox.scrollHeight;
+            return div.querySelector('.ai-content');
+        }
+
+        async function sendMessage() {
+            const input = document.getElementById('promptInput');
+            const sendBtn = document.getElementById('sendBtn');
+            const text = input.value.trim();
+            if (!text && !selectedImageBase64) return;
+
+            const imgPreviewUrl = selectedImageBase64 ? `data:${selectedImageMime};base64,${selectedImageBase64}` : null;
+            appendUserMessage(text || "تحليل الصورة المرفقة", imgPreviewUrl);
+            
+            const userParts = [];
+            if (text) userParts.push({ text: text });
+            if (selectedImageBase64) {
+                userParts.push({ inlineData: { mimeType: selectedImageMime, data: selectedImageBase64 } });
+            }
+
+            chatHistory.push({ role: "user", parts: userParts });
+            if (chatHistory.length > 8) chatHistory = chatHistory.slice(-8);
+
+            input.value = '';
+            removeImage();
+            sendBtn.disabled = true;
+
+            const contentDiv = createAiMessagePlaceholder(currentModel);
+
+            let baseRules = "أنت ذكاء اصطناعي فائق الذكاء، متفاعل، وطبيعي جداً. قواعدك: 1) لا تكرر كلام المستخدم ولا تعيد صياغة سؤاله أبداً. 2) ادخل في صلب الموضوع فوراً بردود ذكية ومتنوعة. 3) إذا سألك المستخدم عن أخبار حديثة، نتائج مباريات، أسعار، أو أحداث جارية، استخدم أداة بحث غوغل لجلب أحدث المعلومات الدقيقة. 4) طابق لغة ولهجة المستخدم (فصحى أو جزائرية/عربية) بذكاء.";
+            let persona = baseRules;
+            if (currentModel === "chatgpt") {
+                persona += " أسلوبك الآن هو أسلوب ChatGPT الاحترافي: منظم، عملي، ومباشر.";
+            } else if (currentModel === "claude") {
+                persona += " أسلوبك الآن هو أسلوب Claude: عميق التحليل، ذكي جداً في التفكير، وأسلوبك راقٍ ومفصل.";
+            }
+
+            try {
+                const res = await fetch(`https://googleapis.com{MODEL_NAME}:generateContent?key=${GEMINI_API_KEY}`, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                        systemInstruction: { parts: [{ text: persona }] },
+                        contents: chatHistory,
+                        tools: [{ googleSearch: {} }],
+                        generationConfig: {
+                            temperature: 0.85,
+                            topP: 0.95
+                        }
+                    })
+                });
+
+                const data = await res.json();
+                
+                if (data.error) {
+                    contentDiv.innerText = "⚠️ خطأ من جوجل: " + data.error.message;
+                    return;
+                }
+
+                const candidate = data.candidates?.[0];
+                const reply = candidate?.content?.parts?.[0]?.text || "عذراً، لم أستطع معالجة الطلب حالياً.";
+
+                const chunks = candidate?.groundingMetadata?.groundingChunks || [];
+                const sources = chunks
+                    .filter(c => c.web && c.web.uri && c.web.title)
+                    .map(c => ({ title: c.web.title, uri: c.web.uri }))
+                    .slice(0, 3);
+
+                let htmlOutput = marked.parse(reply);
+                
+                if (sources.length > 0) {
+                    htmlOutput += `<div class="sources-box"><b>المصادر من غوغل:</b><br>`;
+                    sources.forEach(src => {
+                        htmlOutput += `<a href="${src.uri}" target="_blank">🔗 ${src.title}</a>`;
+                    });
+                    htmlOutput += `</div>`;
+                }
+
+                contentDiv.innerHTML = htmlOutput;
+                chatHistory.push({ role: "model", parts: [{ text: reply }] });
+            } catch (e) {
+                contentDiv.innerText = "❌ تعذر الاتصال بالسيرفر، تحقق من الإنترنت أو من صحة مفتاح API.";
+            } finally {
+                sendBtn.disabled = false;
+                document.getElementById('chatBox').scrollTop = document.getElementById('chatBox').scrollHeight;
+            }
+        }
+    </script>
+</body>
+</html>
